@@ -46,6 +46,7 @@ Nota: `Ordini.gs` ridefinisce `acquisti_`, `riepilogoAcquisti_`, `ricalcola_` di
 
 ## Nuova app su Supabase (ramo `nuova-app`, in costruzione)
 - Codice: `nuova/index.html` (tutto in un file, modulo ES con supabase-js da esm.sh), `nuova/config.js` (URL + chiave anon; se vuoti li chiede al primo avvio).
-- Database: `supabase/migrations/*.sql` in ordine (0001 schema + RLS, 0002 budget e regole applicate da trigger a ogni nuovo movimento).
+- Progetto Supabase "finanze": id `khijypdsglantnhgfrty` (Francoforte), https://khijypdsglantnhgfrty.supabase.co — si gestisce col connettore Supabase.
+- Database: `supabase/migrations/*.sql` in ordine, già applicate (0001 schema + RLS, 0002 budget e regole applicate da trigger a ogni nuovo movimento).
 - Sarà pubblicata in `/finanze/nuova/` quando il ramo va su `main`; la vecchia app resta dov'è.
 - Viste: Home (saldo e spese per categoria con budget), Movimenti (+ filtro "da verificare"), Categorie e regole, Impostazioni (conti, Face ID, esci).
