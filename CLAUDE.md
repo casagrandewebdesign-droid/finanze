@@ -50,4 +50,4 @@ Nota: `Ordini.gs` ridefinisce `acquisti_`, `riepilogoAcquisti_`, `ricalcola_` di
 - Database: `supabase/migrations/*.sql` in ordine, già applicate (0001 schema + RLS, 0002 budget e regole applicate da trigger a ogni nuovo movimento, 0003 note sullo Storico NW).
 - Sarà pubblicata in `/finanze/nuova/` quando il ramo va su `main`; la vecchia app resta dov'è.
 - Viste: Home (saldo e spese per categoria con budget), Movimenti (+ filtro "da verificare"), Categorie e regole, Impostazioni (conti, Face ID, esci).
-- Dati importati (1/12/2026): conti, categorie e regole da "Finanze App - Database"; 1.336 movimenti da Asset → Movimenti (fonte `asset`, `fonte_id` = `asset-<riga del foglio>`; prima di giugno 2026 la data è il 1° del mese); 85 mesi di Storico NW (12/2019 → 12/2026).
+- Dati importati (1/12/2026): conti, categorie e regole da "Finanze App - Database"; 1.336 movimenti da Asset → Movimenti (fonte `asset`, `fonte_id` = `asset-<riga del foglio>`; Asset ha il giorno esatto solo dal 12/11/2026, per i movimenti precedenti la data è il 1° del mese); 85 mesi di Storico NW (12/2019 → 12/2026).
