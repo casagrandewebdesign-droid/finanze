@@ -246,7 +246,7 @@
         uscitePrec: round2(uscitePrec), tassoRisparmio: entrate ? round2((entrate - uscite) / entrate * 100) : null,
         budget, budgetTotale: round2(budgetTot), budgetResiduo: round2(budgetTot - spesoInBudget),
         alGiorno: giorniRimasti ? round2(Math.max(0, budgetTot - spesoInBudget) / giorniRimasti) : null,
-        ultimi: delMese.slice().sort((a, z) => (a.data < z.data ? 1 : -1)).slice(0, 8),
+        ultimi: mieiMovs.slice().sort(ordinaMov).slice(0, 30),   // ultimi 30 movimenti, di qualsiasi mese
         _v2: true,
       };
     });

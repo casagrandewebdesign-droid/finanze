@@ -673,7 +673,7 @@ function renderHome(){
   $('sEnt').textContent=eur(d.entrate); $('sUsc').textContent=eur(d.uscite);
   $('sRis').textContent = d.tassoRisparmio==null?'—':Math.round(d.tassoRisparmio)+'%';
   renderCatHome();
-  $('lastList').innerHTML = movRows(d.ultimi) || '<div class="empty">Ancora nessun movimento questo mese</div>';
+  $('lastList').innerHTML = movRows(d.ultimi) || '<div class="empty">Ancora nessun movimento</div>';
 }
 
 /* ================== Spese per categoria (Home) ================== */
@@ -1411,7 +1411,7 @@ function mostraSubito(mov){
   const d=S.dash;
   if(d && mese===ym(new Date())){
     if(tipo==='entrate') d.entrate=(d.entrate||0)+imp; else if(tipo==='uscite') d.uscite=(d.uscite||0)-imp;
-    d.ultimi=[m].concat(d.ultimi||[]).sort((a,b)=>a.data<b.data?1:a.data>b.data?-1:0).slice(0,8);
+    d.ultimi=[m].concat(d.ultimi||[]).sort((a,b)=>a.data<b.data?1:a.data>b.data?-1:0).slice(0,30);
     renderHome();
   }
   if($('v-mov').classList.contains('on') && S.mese===mese && list) $('movList').innerHTML=movRows(list);
