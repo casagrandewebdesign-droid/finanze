@@ -19,6 +19,7 @@ Rispondi in italiano. Le istruzioni manuali vanno date in chat, pronte da copiar
 
 Sezioni di `nuova/index.html` (cerca il titolo): Stato & config · API · Caricamento · Render · Spese per categoria · Confronti spese · Ripartizione · Paesi · Obiettivo · Da dove viene la crescita · Form nuovo movimento · Patrimonio · Finanziamenti · Navigazione · Modalità demo · Avvio · Blocco Face ID · Movimenti automatici · Accesso (Supabase).
 Viste: `v-home`, `v-mov`, `v-pat`, `v-inv`, `v-cfr`, `v-set`. Memoria locale con prefisso `fin2_`.
+Ambito 👤/👥 (pulsante `ambBtn`, `S.amb`, `MOTORE.ambito()`): Home, Movimenti e Confronti mostrano i conti personali o il cointestato (conti con `nel_patrimonio=false`); Patrimonio e Investimenti restano personali; il budget vale solo per i personali. Cache locali separate (`mov_c_…`, `dash_c`).
 
 ## Deploy
 - App: push su `main` → GitHub Pages (https://casagrandewebdesign-droid.github.io/finanze/nuova/), versione scritta in automatico. Non toccare `VERSIONE` né il nome della cache.
@@ -33,12 +34,13 @@ Viste: `v-home`, `v-mov`, `v-pat`, `v-inv`, `v-cfr`, `v-set`. Memoria locale con
 
 ## Funzioni Supabase
 - `mercati`: prezzi (Yahoo/FT), infoTitolo (Yahoo/FT/OpenFIGI), esposizione (FT/justETF/finanzen.net), storicoPrezzi. Dall'app con il login (RLS).
-- `automatici`: Comandi iPhone con header `x-chiave` (chiave creata in app → Impostazioni, salvata come sha256 in `chiavi_api`): `{tipo:'carta'|'sms'|'banca', …}`. Gmail con OAuth (secret `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, progetto Google Cloud "Finanze" su mentos4254@gmail.com, redirect = URL della funzione): refresh token in `gmail_collegamento`; ogni email letta in `email_banca`; email di altri conti → conto con le stesse cifre finali (`conti.numero_finale`), altrimenti saltate.
+- `automatici`: Comandi iPhone con header `x-chiave` (chiave creata in app → Impostazioni, salvata come sha256 in `chiavi_api`): `{tipo:'carta'|'sms'|'banca', …}`. Gmail con OAuth (secret `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, progetto Google Cloud "Finanze" sulla Gmail della banca, redirect = URL della funzione): refresh token in `gmail_collegamento`; ogni email letta in `email_banca`; email di altri conti → conto con le stesse cifre finali (`conti.numero_finale`), altrimenti saltate.
 - Timer (pg_cron, header `x-cron-segreto` = tabella `cron_segreto`, service role): prezzi ogni 2 ore 8-22, esposizione la domenica, Gmail ogni 15 minuti.
 
 ## Database (progetto Supabase "finanze")
-- id `khijypdsglantnhgfrty` (Francoforte), https://khijypdsglantnhgfrty.supabase.co. Un utente (casagrande.webdesign@gmail.com), RLS "solo le mie righe" su tutte le tabelle.
+- id `khijypdsglantnhgfrty` (Francoforte), https://khijypdsglantnhgfrty.supabase.co. Un solo utente (Federico), RLS "solo le mie righe" su tutte le tabelle.
 - Tabelle: conti, categorie (budget), regole (applicate da trigger a ogni nuovo movimento; senza regola e fonte ≠ app → da verificare), movimenti, investimenti (`campi` jsonb = colonne libere del vecchio foglio), acquisti (ordini, `tipo` acquisto/vendita), storico_investimenti, storico_nw (il mese corrente si salva da solo quando l'app lo legge), finanziamenti, impostazioni, email_banca, chiavi_api, gmail_collegamento, cron_segreto.
+- Conto **Cointestato** (Fideuram, `numero_finale` 081, fuori dal patrimonio): storico 11/2025 → 11/2026 importato dall'export Excel della banca (fonte `import`, `fonte_id` = `coint-<md5>`, categorie della banca ricondotte alle proprie, nuova categoria "Casa e utenze"). Le email del conto 081 arrivano lì da sole.
 - Storico importato il 1/12/2026: 1.336 movimenti da Asset (fonte `asset`, `fonte_id` = `asset-<riga>`, nota = vecchia colonna Fonte; `senza_data` = giorno non indicato, data = 1° del mese), 85 mesi di Storico NW, investimenti/ordini/finanziamenti dal vecchio foglio Database.
 
 ## Riferimenti

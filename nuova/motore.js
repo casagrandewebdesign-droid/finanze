@@ -11,11 +11,13 @@
  */
 (function () {
   'use strict';
-  let db = null, uid = null, cache = {};
+  let db = null, uid = null, cache = {}, ambito = 'personale';   // ambito: 'personale' | 'cointestato'
   const M = {};
 
   M.collega = (client, userId) => { db = client; uid = userId; cache = {}; };
   M.svuota = () => { cache = {}; };
+  /** Statistiche dei conti personali o del cointestato (conti fuori dal patrimonio). Patrimonio e investimenti restano personali. */
+  M.ambito = a => { const n = a === 'cointestato' ? 'cointestato' : 'personale'; if (n !== ambito) { ambito = n; cache = {}; } return ambito; };
 
   /* ============ utilità ============ */
   const round2 = n => Math.round(n * 100) / 100;
@@ -105,9 +107,15 @@
     };
   }
 
+  /** Movimenti dell'ambito scelto: personale = conti nel patrimonio (e senza conto), cointestato = conti fuori dal patrimonio */
+  async function movsAmbito() {
+    const [b, movs] = await Promise.all([base(), movsAll()]);
+    const fuori = new Set(b.conti.filter(c => !c.nel_patrimonio).map(c => c.nome));
+    return movs.filter(mv => (ambito === 'cointestato') === fuori.has(mv.conto));
+  }
   async function movimenti(mese) {
     const m = mese || ym(new Date());
-    return (await movsAll()).filter(mv => mv.data.slice(0, 7) === m).sort(ordinaMov);
+    return (await movsAmbito()).filter(mv => mv.data.slice(0, 7) === m).sort(ordinaMov);
   }
 
   // ---- investimenti e ordini ----
@@ -211,10 +219,10 @@
 
   async function dashboard(mese) {
     const m = mese || ym(new Date());
-    return memo('d_' + m, async () => {
+    return memo('d_' + ambito + '_' + m, async () => {
       const [y, mm] = m.split('-').map(Number);
       const prev = ym(new Date(y, mm - 2, 15));
-      const [b, movs, invs] = await Promise.all([base(), movsAll(), investimenti()]);
+      const [b, movs, invs, mieiMovs] = await Promise.all([base(), movsAll(), investimenti(), movsAmbito()]);
       // saldo dei conti: saldo iniziale + movimenti dalla data del saldo iniziale in poi
       const conti = b.conti.filter(c => c.attivo && c.nel_patrimonio).map(c => {
         const da = c.data_saldo_iniziale || '0000-00-00';
@@ -223,17 +231,16 @@
       });
       const liquidita = round2(conti.reduce((s, c) => s + c.saldo, 0));
       const totInv = round2(invs.reduce((s, i) => s + i.valore, 0));
-      // i movimenti di conti fuori dal patrimonio (es. cointestato) non entrano nei conti del mese
-      const fuori = new Set(b.conti.filter(c => !c.nel_patrimonio).map(c => c.nome));
-      const mieiMovs = movs.filter(mv => !fuori.has(mv.conto));
+      // entrate, uscite e categorie del mese: solo l'ambito scelto (personale o cointestato)
+      const coint = ambito === 'cointestato';
       const delMese = mieiMovs.filter(mv => mv.data.slice(0, 7) === m);
       const somma = (l, t) => l.filter(mv => tipoOf(mv) === t).reduce((s, mv) => s + mv.importo, 0);
       const entrate = somma(delMese, 'entrate'), uscite = -somma(delMese, 'uscite'), investito = -somma(delMese, 'mov');
       const uscitePrec = -somma(mieiMovs.filter(mv => mv.data.slice(0, 7) === prev), 'uscite');
       const spesoPer = {};
       delMese.filter(mv => tipoOf(mv) === 'uscite').forEach(mv => (spesoPer[mv.categoria] = (spesoPer[mv.categoria] || 0) - mv.importo));
-      const budget = b.cat.filter(c => c.tipo === 'uscita' && (num(c.budget) > 0 || spesoPer[c.nome])).map(c => {
-        const bu = num(c.budget), sp = round2(spesoPer[c.nome] || 0);
+      const budget = b.cat.filter(c => c.tipo === 'uscita' && ((!coint && num(c.budget) > 0) || spesoPer[c.nome])).map(c => {
+        const bu = coint ? 0 : num(c.budget), sp = round2(spesoPer[c.nome] || 0);   // il budget vale solo per i conti personali
         return { categoria: c.nome, budget: bu, speso: sp, residuo: round2(bu - sp), uso: bu ? sp / bu : null };
       }).sort((a, z) => (z.uso || 0) - (a.uso || 0));
       const budgetTot = budget.reduce((s, x) => s + x.budget, 0);
@@ -247,7 +254,7 @@
         budget, budgetTotale: round2(budgetTot), budgetResiduo: round2(budgetTot - spesoInBudget),
         alGiorno: giorniRimasti ? round2(Math.max(0, budgetTot - spesoInBudget) / giorniRimasti) : null,
         ultimi: mieiMovs.slice().sort(ordinaMov).slice(0, 30),   // ultimi 30 movimenti, di qualsiasi mese
-        _v2: true,
+        ambito, _v2: true,
       };
     });
   }

@@ -153,7 +153,8 @@ nav button{padding:4px 4px}
 /* rotella impostazioni in alto a destra */
 .gear{position:absolute;top:calc(var(--safe-t) + 14px);right:16px;width:40px;height:40px;border-radius:13px;border:0;background:var(--card);color:var(--ink);box-shadow:var(--shadow);display:grid;place-items:center;z-index:4}
 .gear svg{width:21px;height:21px}
-.gear.g2{right:64px}.gear.spin svg{animation:spin 1s linear infinite}
+.gear.g2{right:64px}.gear.amb{right:64px;font-size:19px}
+#ambBanner{background:var(--accent);color:#15211d;border-radius:12px;padding:8px 12px;font-size:13.5px;font-weight:600;margin:0 0 10px;text-align:center}.gear.spin svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .editb{border:0;background:var(--bg);color:var(--muted);width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;margin-left:2px}
 .editb svg{width:17px;height:17px}
@@ -250,6 +251,7 @@ h1{padding-right:52px}
   </div>
 </div>
 
+<div id="ambBanner" hidden>👥 Conto cointestato · tocca 👥 in alto per tornare ai tuoi conti</div>
 <div id="demoBanner" class="demo" hidden>Modalità demo: dati di esempio. Collega il tuo motore da <b>Impostazioni</b>.</div>
 
 <!-- HOME -->
@@ -415,6 +417,7 @@ h1{padding-right:52px}
   <button data-v="inv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Investimenti</button>
   <button data-v="cfr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Confronti</button>
 </nav>
+<button class="gear amb" id="ambBtn" aria-label="Personale o cointestato" style="display:none">👤</button>
 <button class="gear" id="gearBtn" aria-label="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 
 <!-- SHEET: nuovo movimento -->
@@ -560,7 +563,7 @@ const LS = {
   get:(k,d)=>{try{const v=localStorage.getItem('fin2_'+k);return v?JSON.parse(v):d}catch(e){return d}},
   set:(k,v)=>{try{localStorage.setItem('fin2_'+k,JSON.stringify(v))}catch(e){}}
 };
-const S = { user: null, config:null, dash:null, mese: ym(new Date()), segno:'uscita', cat:'', queue: LS.get('queue',[]), priv: LS.get('priv',false) };
+const S = { user: null, amb: LS.get('amb','personale'), config:null, dash:null, mese: ym(new Date()), segno:'uscita', cat:'', queue: LS.get('queue',[]), priv: LS.get('priv',false) };
 const DEMO = () => false;   // la modalità demo non serve più: senza accesso c'è la schermata di login
 
 function ym(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
@@ -636,7 +639,7 @@ async function load(){
   // mostra subito l'ultima versione salvata
   // mostra subito l'ultima versione salvata su tutte le schede, poi aggiorna dal motore
   if (!load._fatto){ load._fatto=true;
-    const cached = LS.get('dash_'+(DEMO()?'demo':'live'));
+    const cached = LS.get('dash_'+(S.amb==='cointestato'?'c':'live'));
     S.config = S.config || LS.get('config');
     if (cached){ S.dash=cached; try{ renderHome(); renderInv(); renderConti(); renderPaesi(); }catch(e){} }
     if (S.config) fillForm();
@@ -656,8 +659,8 @@ async function load(){
 /* applica i dati di "init" (arrivano da load() o direttamente dalla risposta di addMovimento) */
 function applyInit(r, mese){
   const config=r.config, dash=r.dashboard;
-  LS.set('mov_'+(DEMO()?'demo_':'')+mese, r.movimenti);
-  S.config=config; S.dash=dash; LS.set('dash_'+(DEMO()?'demo':'live'),dash); LS.set('config',config);
+  LS.set('mov_'+(S.amb==='cointestato'?'c_':'')+mese, r.movimenti);
+  S.config=config; S.dash=dash; LS.set('dash_'+(S.amb==='cointestato'?'c':'live'),dash); LS.set('config',config);
   renderHome(); renderInv(); renderConti(); renderPaesi(); fillForm();
   if($('v-mov').classList.contains('on')) renderMov();
   if($('v-cfr').classList.contains('on')) drawCfr();
@@ -677,7 +680,7 @@ function renderHome(){
 }
 
 /* ================== Spese per categoria (Home) ================== */
-const movKey = m => 'mov_'+(DEMO()?'demo_':'')+m;
+const movKey = m => 'mov_'+(S.amb==='cointestato'?'c_':'')+m;
 const prevYm = (m,n=1) => { const [y,mm]=m.split('-').map(Number); return ym(new Date(y,mm-1-n,1)); };
 // somma delle uscite per categoria (esclusi entrate e movimenti verso gli investimenti)
 function speseCat(list){
@@ -848,7 +851,7 @@ function movRows(list){
 async function renderMov(){
   const [y,mm]=S.mese.split('-').map(Number);
   $('mLbl').textContent=new Date(y,mm-1,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'});
-  const key='mov_'+(DEMO()?'demo_':'')+S.mese, mese=S.mese, cached=LS.get(key);
+  const key='mov_'+(S.amb==='cointestato'?'c_':'')+S.mese, mese=S.mese, cached=LS.get(key);
   $('movList').innerHTML = cached ? (movRows(cached)||'<div class="empty">Nessun movimento</div>') : '<div class="empty">Carico…</div>';
   try{ const list=await api('movimenti',{mese}); LS.set(key,list); if(S.mese===mese) $('movList').innerHTML=movRows(list)||'<div class="empty">Nessun movimento</div>'; }
   catch(e){ if(!cached) $('movList').innerHTML='<div class="empty">Non riesco a caricare: '+esc(e.message)+'</div>'; }
@@ -1367,7 +1370,10 @@ function fillForm(){
   if(!cats.find(x=>x.nome===S.cat)) S.cat = cats.length===1?cats[0].nome:'';
   $('aCats').innerHTML=cats.map(x=>`<button class="chip ${x.nome===S.cat?'on':''}" data-cat="${esc(x.nome)}">${icon(x.nome)} ${esc(x.nome)}</button>`).join('');
   const sel=$('aConto'), prev=sel.value;
-  sel.innerHTML=c.conti.map(x=>`<option>${esc(x.nome)}</option>`).join(''); if(prev) sel.value=prev;
+  sel.innerHTML=c.conti.map(x=>`<option>${esc(x.nome)}</option>`).join('');
+  // conto proposto: quello dell'ambito scelto (personale o cointestato), salvo scelta diversa già fatta
+  const def=(c.conti.find(x=>S.amb==='cointestato'?x.tipo==='cointestato':x.tipo!=='cointestato')||c.conti[0]||{}).nome;
+  sel.value = prev && sel.dataset.amb===S.amb ? prev : (def||''); sel.dataset.amb=S.amb;
 }
 function openSheet(id){ $(id).classList.add('open'); }
 function closeSheets(){ document.querySelectorAll('.open').forEach(e=>e.classList.remove('open')); document.querySelectorAll('.sheet').forEach(sh=>sh.style.transform=''); }
@@ -1456,7 +1462,7 @@ function ritocca(vecchio, b, tipo){
       const diff=(nuovo(vecchio)||{importo:0}).importo - vecchio.importo;
       if(vecchio.tipo==='entrate') d.entrate=(d.entrate||0)+diff; else if(vecchio.tipo==='uscite') d.uscite=(d.uscite||0)-diff;
     }
-    d.ultimi=fix(d.ultimi); LS.set('dash_'+(DEMO()?'demo':'live'),d); renderHome();
+    d.ultimi=fix(d.ultimi); LS.set('dash_'+(S.amb==='cointestato'?'c':'live'),d); renderHome();
   }
   if($('v-mov').classList.contains('on')){ const l=LS.get(movKey(S.mese)); if(l) $('movList').innerHTML=movRows(l)||'<div class="empty">Nessun movimento</div>'; }
 }
@@ -1585,6 +1591,7 @@ function go(v){
   $('fab').setAttribute('aria-label', v==='inv'?'Nuovo titolo':'Nuovo movimento');
   $('btnPrezzi').style.display = v==='inv' && S.dash && S.dash._v2 ? '' : 'none';
   $('gearBtn').style.display = v==='set'?'none':'';
+  $('ambBtn').style.display = ['home','mov','cfr'].includes(v) && S.haCointestato ? '' : 'none';
   if(v==='mov') renderMov();
   if(v==='pat') renderPat();
   if(v==='cfr') renderCfr();
@@ -1797,6 +1804,22 @@ $('keyCopia').onclick = async () => {
   catch(e){ $('keyVal').select(); toast('Seleziona e copia a mano'); }
 };
 
+/* ================== Personale / Cointestato ================== */
+function applicaAmbito(){
+  MOTORE.ambito(S.amb);
+  const c = S.amb==='cointestato';
+  $('ambBtn').textContent = c ? '👥' : '👤';
+  $('ambBtn').setAttribute('aria-label', c ? 'Stai vedendo il cointestato: torna ai tuoi conti' : 'Passa al conto cointestato');
+  $('ambBanner').hidden = !c;
+}
+$('ambBtn').onclick = () => {
+  S.amb = S.amb==='cointestato' ? 'personale' : 'cointestato'; LS.set('amb', S.amb); applicaAmbito();
+  toast(S.amb==='cointestato' ? 'Conto cointestato' : 'I tuoi conti');
+  const cached = LS.get('dash_'+(S.amb==='cointestato'?'c':'live')); if (cached) { S.dash = cached; try{ renderHome(); }catch(e){} }
+  C.done.clear(); C.loading.clear();   // Confronti: riscarica i mesi dell'altro ambito
+  fillForm(); load();
+};
+
 /* ================== Accesso (Supabase) ================== */
 const CFG = window.FIN_CONFIG || {};
 const sb = supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -1804,8 +1827,16 @@ function entra(user){
   if (S.user && S.user.id === user.id) return;
   const primaVolta = !S.user;
   S.user = user; MOTORE.collega(sb, user.id);
+  S.haCointestato = false; applicaAmbito();
   $('login').hidden = true; $('accInfo').textContent = 'Collegato come ' + (user.email || '');
-  if (primaVolta) { load(); renderCollegamenti(); }
+  if (primaVolta) {
+    load(); renderCollegamenti();
+    // il pulsante compare solo se esiste un conto cointestato
+    api('config').then(c => { S.haCointestato = c.conti.some(x => x.tipo==='cointestato');
+      if (!S.haCointestato && S.amb==='cointestato') { S.amb='personale'; LS.set('amb',S.amb); applicaAmbito(); load(); }
+      const v = document.querySelector('nav .on'); $('ambBtn').style.display = S.haCointestato && v && ['home','mov','cfr'].includes(v.dataset.v) ? '' : 'none';
+    }).catch(()=>{});
+  }
 }
 function mostraLogin(){ S.user = null; $('login').hidden = false; }
 $('loginForm').onsubmit = async e => {
