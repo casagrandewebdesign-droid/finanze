@@ -395,12 +395,13 @@ h1{padding-right:52px}
     <button class="btn ghost" id="gmLeggi" hidden>Leggi le email adesso</button>
   </div>
   <div class="card" style="padding:14px 16px;margin-top:10px">
-    <b>Comando iPhone (Wallet)</b>
-    <p class="sync" id="keyInfo" style="margin:4px 0 0">…</p>
+    <b>Comandi iPhone (Wallet)</b>
+    <p class="sync" style="margin:4px 0 0">Una chiave per ogni persona: il nome finisce nella nota del movimento.</p>
+    <div class="list" id="keyList"></div>
     <div id="keyBox" hidden><div class="field"><input id="keyVal" readonly></div>
       <button class="btn" id="keyCopia">Copia chiave</button>
-      <p class="sync">La vedi solo adesso: incollala nel Comando. Se la perdi, creane una nuova.</p></div>
-    <button class="btn ghost" id="keyNuova">Crea chiave per il Comando</button>
+      <p class="sync">La vedi solo adesso: incollala nel Comando. Se la perdi, creane una nuova con lo stesso nome.</p></div>
+    <button class="btn ghost" id="keyNuova">Crea una chiave</button>
   </div>
   <h2>Conti</h2>
   <div class="card list" id="contiList"></div>
@@ -1782,8 +1783,13 @@ async function renderCollegamenti(){
     $('gmCollega').textContent = g && g.collegato ? 'Ricollega Gmail' : 'Collega Gmail';
     $('gmCollega').classList.toggle('ghost', !!(g && g.collegato));
     $('gmLeggi').hidden = !(g && g.collegato);
-    $('keyInfo').textContent = c.chiave ? 'Chiave creata il '+dataOra(c.chiave)+'. Il Comando manda le spese qui.' : 'Nessuna chiave: il Comando scrive ancora nella vecchia app.';
-    $('keyNuova').textContent = c.chiave ? 'Crea una nuova chiave (la vecchia smette di funzionare)' : 'Crea chiave per il Comando';
+    const ch = c.chiavi || [];
+    $('keyList').innerHTML = ch.length ? ch.map(k => '<div class="row" style="display:flex;align-items:center;gap:8px;padding:8px 0"><div style="flex:1"><b>'+esc(k.nome)+'</b><div class="sync" style="margin:0">creata il '+dataOra(k.creata)+'</div></div><button class="btn ghost" style="width:auto;margin:0;padding:6px 12px" data-kdel="'+esc(k.nome)+'">Elimina</button></div>').join('') : '<p class="sync">Nessuna chiave.</p>';
+    $('keyList').querySelectorAll('[data-kdel]').forEach(b => b.onclick = async () => {
+      const n = b.dataset.kdel;
+      if (!confirm('Eliminare la chiave di '+n+'? Il suo Comando smetterà di funzionare.')) return;
+      try{ await api('eliminaChiave',{},{nome:n}); toast('Chiave eliminata'); renderCollegamenti(); } catch(e){ toast('Errore: '+e.message); }
+    });
   }catch(e){ $('gmInfo').textContent = 'Non disponibile: '+e.message; }
 }
 $('gmCollega').onclick = async () => {
@@ -1796,8 +1802,10 @@ $('gmLeggi').onclick = async () => {
   catch(e){ toast('Errore: '+e.message); }
 };
 $('keyNuova').onclick = async () => {
-  if ($('keyInfo').textContent.startsWith('Chiave creata') && !confirm('La chiave attuale smetterà di funzionare: dovrai aggiornare il Comando. Continuo?')) return;
-  try{ const r = await api('nuovaChiave'); $('keyVal').value = r.chiave; $('keyBox').hidden = false; renderCollegamenti(); }
+  const nome = (prompt('Di chi è il Comando? (es. Federico, Miriana)') || '').trim();
+  if (!nome) return;
+  if ([...$('keyList').querySelectorAll('[data-kdel]')].some(b => b.dataset.kdel.toLowerCase() === nome.toLowerCase()) && !confirm('Esiste già una chiave "'+nome+'": quella vecchia smetterà di funzionare. Continuo?')) return;
+  try{ const r = await api('nuovaChiave',{},{nome}); $('keyVal').value = r.chiave; $('keyBox').hidden = false; renderCollegamenti(); }
   catch(e){ toast('Errore: '+e.message); }
 };
 $('keyCopia').onclick = async () => {

@@ -647,10 +647,12 @@
 
   /* ============ collegamenti automatici (Comandi di iPhone, Gmail) ============ */
   async function collegamenti() {
-    const [chiave, gmail] = await Promise.all([q(db.rpc('info_chiave_api')), q(db.rpc('info_gmail'))]);
-    return { chiave: chiave || null, gmail: gmail || null };
+    const [chiavi, gmail] = await Promise.all([q(db.rpc('info_chiavi_api')), q(db.rpc('info_gmail'))]);
+    return { chiavi: chiavi || [], gmail: gmail || null };
   }
-  const nuovaChiave = async () => ({ chiave: await q(db.rpc('nuova_chiave_api')) });
+  const nomeChiave = (d) => { const n = String((d && d.nome) || '').trim(); if (!n) throw new Error('Scrivi di chi è la chiave'); return n.slice(0, 40); };
+  const nuovaChiave = async (d) => ({ chiave: await q(db.rpc('nuova_chiave_api', { p_nome: nomeChiave(d) })) });
+  const eliminaChiave = async (d) => { await q(db.rpc('elimina_chiave_api', { p_nome: nomeChiave(d) })); return { ok: true }; };
   async function automatici(azione) {
     const { data, error } = await db.functions.invoke('automatici', { body: { azione } });
     if (error) { let msg = error.message; try { const j = await error.context.json(); if (j && j.errore) msg = j.errore; } catch (e) { } throw errore(msg); }
@@ -690,7 +692,8 @@
     impostazioni: () => impostazioni(),
     salvaImpostazioni: (p, d) => salvaImpostazioni(d),
     collegamenti: () => collegamenti(),
-    nuovaChiave: () => nuovaChiave(),
+    nuovaChiave: (p, b) => nuovaChiave({ ...p, ...b }),
+    eliminaChiave: (p, b) => eliminaChiave({ ...p, ...b }),
     collegaGmail: () => automatici('collegaGmail'),
     leggiGmail: () => automatici('leggiGmail'),
   };

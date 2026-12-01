@@ -27,14 +27,14 @@ Ambito 👤/👥 (pulsante `ambBtn`, `S.amb`, `MOTORE.ambito()`): tutte le sched
 - Funzioni: si pubblicano col connettore Supabase (`deploy_edge_function`, `verify_jwt=false`: controllano da sole l'accesso). Tieni il file nel repo uguale a quello pubblicato.
 
 ## Motore (`nuova/motore.js`)
-- Stesse azioni e stessi dati del vecchio motore Apps Script, così l'interfaccia è invariata: config, dashboard, movimenti, storico, init, add/update/conferma/deleteMovimento, update/add/deleteInvestimento, addAcquisto, add/updateOrdine, deleteAcquisto, aggiornaPrezzi, aggiornaEsposizione, infoTitolo, storicoInvestimento, finanziamenti, impostazioni, salvaImpostazioni, collegamenti, nuovaChiave, collegaGmail, leggiGmail.
+- Stesse azioni e stessi dati del vecchio motore Apps Script, così l'interfaccia è invariata: config, dashboard, movimenti, storico, init, add/update/conferma/deleteMovimento, update/add/deleteInvestimento, addAcquisto, add/updateOrdine, deleteAcquisto, aggiornaPrezzi, aggiornaEsposizione, infoTitolo, storicoInvestimento, finanziamenti, impostazioni, salvaImpostazioni, collegamenti, nuovaChiave, eliminaChiave, collegaGmail, leggiGmail.
 - Nuova azione = funzione in motore.js + riga in `AZIONI`. Dopo una scrittura chiama `M.svuota()` (cache in memoria).
 - Movimenti: nel db importo positivo + `segno`; all'app arrivano con il segno (uscite negative) e `tipo` = uscite/entrate/mov dalla categoria (uscita/entrata/trasferimento).
 - Test: apri l'app nel browser (accesso fatto) e usa `api(...)` dalla console.
 
 ## Funzioni Supabase
 - `mercati`: prezzi (Yahoo/FT), infoTitolo (Yahoo/FT/OpenFIGI), esposizione (FT/justETF/finanzen.net), storicoPrezzi. Dall'app con il login (RLS).
-- `automatici`: Comandi iPhone con header `x-chiave` (chiave creata in app → Impostazioni, salvata come sha256 in `chiavi_api`): `{tipo:'carta'|'sms'|'banca', …}`. Gmail con OAuth (secret `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, progetto Google Cloud "Finanze" sulla Gmail della banca, redirect = URL della funzione): refresh token in `gmail_collegamento`; ogni email letta in `email_banca`; email di altri conti → conto con le stesse cifre finali (`conti.numero_finale`), altrimenti saltate.
+- `automatici`: Comandi iPhone con header `x-chiave` (una chiave per persona, con nome — es. Federico, Miriana — creata in app → Impostazioni, salvata come sha256 in `chiavi_api`): `{tipo:'carta'|'sms'|'banca', …}`; per `carta` il campo `conto` (nome, es. "Cointestato", o cifre finali) sceglie il conto, altrimenti il personale; il nome della chiave finisce nella nota. Gmail con OAuth (secret `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, progetto Google Cloud "Finanze" sulla Gmail della banca, redirect = URL della funzione): refresh token in `gmail_collegamento`; ogni email letta in `email_banca`; email di altri conti → conto con le stesse cifre finali (`conti.numero_finale`), altrimenti saltate.
 - Timer (pg_cron, header `x-cron-segreto` = tabella `cron_segreto`, service role): prezzi ogni 2 ore 8-22, esposizione la domenica, Gmail ogni 15 minuti.
 
 ## Database (progetto Supabase "finanze")

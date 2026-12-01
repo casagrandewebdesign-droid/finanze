@@ -3,7 +3,7 @@
  *
  * 1) Comandi di iPhone (spese col Wallet, SMS, testo di un'email della banca)
  *    POST con header  x-chiave: fin_…  (la chiave si genera in app → Impostazioni)
- *    body { tipo: 'carta', importo, descrizione, carta?, data?, id? }
+ *    body { tipo: 'carta', importo, descrizione, carta?, conto?, data?, id? }   conto = nome ("Cointestato") o cifre finali ("081"); se manca, il conto personale
  *         { tipo: 'sms',   testo }
  *         { tipo: 'banca', testo, id? }
  *
@@ -93,7 +93,11 @@ function leggiSms(testo: string) {
 async function contoPer(db: SupabaseClient, uid: string, contoTesto: string) {
   const { data: conti } = await db.from('conti').select('id,nome,numero_finale,tipo,nel_patrimonio,attivo').eq('user_id', uid);
   const l = conti || [];
+  // conto scelto per nome (es. "Cointestato") dal Comando
+  const perNome = l.find(x => x.nome.toLowerCase() === String(contoTesto || '').trim().toLowerCase());
+  if (perNome) return { conto: perNome };
   const cifre = String(contoTesto || '').replace(/\D/g, '');
+  if (String(contoTesto || '').trim() && !cifre) return { saltato: 'conto sconosciuto (' + contoTesto + ')' };
   if (cifre) {
     const c = l.find(x => x.numero_finale && cifre.endsWith(String(x.numero_finale).replace(/\D/g, '')));
     return c ? { conto: c } : { saltato: 'altro conto (' + contoTesto + ')' };
@@ -115,15 +119,17 @@ async function inserisci(db: SupabaseClient, uid: string, m: {
 }
 
 /* ============ 1) Comandi di iPhone ============ */
-async function daComando(uid: string, b: any) {
+async function daComando(uid: string, chi: string, b: any) {
   const tipo = String(b.tipo || 'carta').toLowerCase();
   if (tipo === 'carta') {
-    const { conto } = await contoPer(admin, uid, '') as any;
+    const cc: any = await contoPer(admin, uid, String(b.conto || ''));
+    if (cc.saltato) throw new Error('Conto non trovato: ' + b.conto);
+    const conto = cc.conto;
     const imp = num(b.importo);
     return await inserisci(admin, uid, {
       data: dataIso(b.data) || oggiRoma(), importo: imp, segno: imp < 0 || /rimborso|accredito/i.test(String(b.tipoTransazione || '')) ? 'entrata' : 'uscita',
       descrizione: String(b.descrizione || b.esercente || '').trim(), fonte: 'carta', fonte_id: b.id ? 'carta-' + String(b.id).slice(0, 80) : null,
-      conto_id: conto?.id || null, note: 'Apple Pay' + (b.carta ? ' · ' + String(b.carta).trim() : ''),
+      conto_id: conto?.id || null, note: 'Apple Pay' + (b.carta ? ' · ' + String(b.carta).trim() : '') + (chi ? ' · ' + chi : ''),
     });
   }
   if (tipo === 'sms') {
@@ -260,10 +266,10 @@ async function utenteDaLogin(req: Request): Promise<string | null> {
   const { data: { user } } = await db.auth.getUser();
   return user?.id || null;
 }
-async function utenteDaChiave(chiave: string): Promise<string | null> {
+async function utenteDaChiave(chiave: string): Promise<{ uid: string; nome: string } | null> {
   if (!chiave || !chiave.startsWith('fin_')) return null;
-  const { data } = await admin.from('chiavi_api').select('user_id').eq('impronta', await sha256(chiave)).limit(1);
-  return data?.[0]?.user_id || null;
+  const { data } = await admin.from('chiavi_api').select('user_id,nome').eq('impronta', await sha256(chiave)).limit(1);
+  return data?.[0] ? { uid: data[0].user_id, nome: data[0].nome || '' } : null;
 }
 async function daTimer(req: Request) {
   const h = req.headers.get('x-cron-segreto');
@@ -284,9 +290,9 @@ Deno.serve(async (req) => {
     // Comandi di iPhone: chiave personale nell'header (o nel corpo, se il Comando non permette header)
     const chiave = req.headers.get('x-chiave') || b.chiave || '';
     if (chiave) {
-      const uid = await utenteDaChiave(chiave);
-      if (!uid) return json({ ok: false, errore: 'Chiave non valida' }, 401);
-      return json({ ok: true, ...(await daComando(uid, b)) });
+      const k = await utenteDaChiave(chiave);
+      if (!k) return json({ ok: false, errore: 'Chiave non valida' }, 401);
+      return json({ ok: true, ...(await daComando(k.uid, k.nome, b)) });
     }
     if (b.azione === 'leggiGmail' && await daTimer(req)) return json({ ok: true, esiti: await leggiGmail(null) });
     const uid = await utenteDaLogin(req);
