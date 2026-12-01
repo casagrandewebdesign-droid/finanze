@@ -76,7 +76,8 @@
   function movJson(r, b) {
     const c = b.catId[r.categoria_id], co = b.contoId[r.conto_id];
     const n = r.fonte === 'asset' ? Number(String(r.fonte_id || '').replace(/\D/g, '')) || 0 : 0;
-    let fonte = r.fonte === 'asset' ? (r.note || 'Asset') : (ETICHETTA[r.fonte] || r.fonte);
+    // Asset: la vecchia colonna Fonte; carta: "Apple Pay · <carta>"; banca e app: l'etichetta
+    let fonte = r.fonte === 'asset' ? (r.note || 'Asset') : r.fonte === 'carta' && r.note ? r.note : (ETICHETTA[r.fonte] || r.fonte);
     if (r.da_verificare) fonte += ' · DA VERIFICARE';
     return {
       id: r.id, data: r.data, importo: round2(r.segno === 'uscita' ? -Number(r.importo) : Number(r.importo)),
@@ -597,6 +598,20 @@
     return s;
   }
 
+  /* ============ collegamenti automatici (Comandi di iPhone, Gmail) ============ */
+  async function collegamenti() {
+    const [chiave, gmail] = await Promise.all([q(db.rpc('info_chiave_api')), q(db.rpc('info_gmail'))]);
+    return { chiave: chiave || null, gmail: gmail || null };
+  }
+  const nuovaChiave = async () => ({ chiave: await q(db.rpc('nuova_chiave_api')) });
+  async function automatici(azione) {
+    const { data, error } = await db.functions.invoke('automatici', { body: { azione } });
+    if (error) { let msg = error.message; try { const j = await error.context.json(); if (j && j.errore) msg = j.errore; } catch (e) { } throw errore(msg); }
+    if (data && data.ok === false) throw errore(data.errore || 'Errore');
+    if (azione === 'leggiGmail') M.svuota();
+    return data;
+  }
+
   async function init(mese) {
     const [c, d, m] = await Promise.all([config(), dashboard(mese), movimenti(mese)]);
     return { config: c, dashboard: d, movimenti: m };
@@ -627,6 +642,10 @@
     finanziamenti: () => finanziamenti(),
     impostazioni: () => impostazioni(),
     salvaImpostazioni: (p, d) => salvaImpostazioni(d),
+    collegamenti: () => collegamenti(),
+    nuovaChiave: () => nuovaChiave(),
+    collegaGmail: () => automatici('collegaGmail'),
+    leggiGmail: () => automatici('leggiGmail'),
   };
   M.chiama = async (azione, params, body) => {
     if (!db || !uid) throw errore('Non hai fatto l\'accesso', false);

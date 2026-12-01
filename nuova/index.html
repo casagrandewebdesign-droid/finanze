@@ -385,6 +385,21 @@ h1{padding-right:52px}
   <h2>Sicurezza</h2>
   <button class="btn" id="fidBtn">Attiva blocco con Face ID</button>
   <p class="sync" id="fidInfo">All'apertura l'app chiederà Face ID.</p>
+  <h2>Movimenti automatici</h2>
+  <div class="card" style="padding:14px 16px">
+    <b>Email Fideuram (Gmail)</b>
+    <p class="sync" id="gmInfo" style="margin:4px 0 0">…</p>
+    <button class="btn" id="gmCollega">Collega Gmail</button>
+    <button class="btn ghost" id="gmLeggi" hidden>Leggi le email adesso</button>
+  </div>
+  <div class="card" style="padding:14px 16px;margin-top:10px">
+    <b>Comando iPhone (Wallet)</b>
+    <p class="sync" id="keyInfo" style="margin:4px 0 0">…</p>
+    <div id="keyBox" hidden><div class="field"><input id="keyVal" readonly></div>
+      <button class="btn" id="keyCopia">Copia chiave</button>
+      <p class="sync">La vedi solo adesso: incollala nel Comando. Se la perdi, creane una nuova.</p></div>
+    <button class="btn ghost" id="keyNuova">Crea chiave per il Comando</button>
+  </div>
   <h2>Conti</h2>
   <div class="card list" id="contiList"></div>
   <p class="sync">I dati vivono nel database Supabase "finanze", protetti dal tuo accesso.</p>
@@ -1747,6 +1762,41 @@ const FID = (() => {
   if(cred()){ blocca(); sblocca(true); }
 })();
 
+/* ================== Movimenti automatici (Gmail e Comando iPhone) ================== */
+const dataOra = t => t ? new Date(t).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
+async function renderCollegamenti(){
+  try{
+    const c = await api('collegamenti');
+    const g = c.gmail;
+    $('gmInfo').textContent = g && g.collegato
+      ? 'Collegato a '+(g.email||'Gmail')+(g.ultima_lettura?' · ultima lettura '+dataOra(g.ultima_lettura):'')+(g.ultimo_esito?' · '+g.ultimo_esito:'')
+      : 'Non collegato: le email della banca arrivano ancora alla vecchia app.';
+    $('gmCollega').textContent = g && g.collegato ? 'Ricollega Gmail' : 'Collega Gmail';
+    $('gmCollega').classList.toggle('ghost', !!(g && g.collegato));
+    $('gmLeggi').hidden = !(g && g.collegato);
+    $('keyInfo').textContent = c.chiave ? 'Chiave creata il '+dataOra(c.chiave)+'. Il Comando manda le spese qui.' : 'Nessuna chiave: il Comando scrive ancora nella vecchia app.';
+    $('keyNuova').textContent = c.chiave ? 'Crea una nuova chiave (la vecchia smette di funzionare)' : 'Crea chiave per il Comando';
+  }catch(e){ $('gmInfo').textContent = 'Non disponibile: '+e.message; }
+}
+$('gmCollega').onclick = async () => {
+  try{ toast('Apro Google…'); const r = await api('collegaGmail'); location.href = r.url; }
+  catch(e){ toast('Errore: '+e.message); }
+};
+$('gmLeggi').onclick = async () => {
+  toast('Leggo le email…');
+  try{ const r = await api('leggiGmail'); const n=(r.esiti||[]).filter(x=>x.esito==='registrato').length; toast(n?n+' movimenti nuovi':'Nessun movimento nuovo'); renderCollegamenti(); if(n) load(); }
+  catch(e){ toast('Errore: '+e.message); }
+};
+$('keyNuova').onclick = async () => {
+  if ($('keyInfo').textContent.startsWith('Chiave creata') && !confirm('La chiave attuale smetterà di funzionare: dovrai aggiornare il Comando. Continuo?')) return;
+  try{ const r = await api('nuovaChiave'); $('keyVal').value = r.chiave; $('keyBox').hidden = false; renderCollegamenti(); }
+  catch(e){ toast('Errore: '+e.message); }
+};
+$('keyCopia').onclick = async () => {
+  try{ await navigator.clipboard.writeText($('keyVal').value); toast('Chiave copiata'); }
+  catch(e){ $('keyVal').select(); toast('Seleziona e copia a mano'); }
+};
+
 /* ================== Accesso (Supabase) ================== */
 const CFG = window.FIN_CONFIG || {};
 const sb = supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -1755,7 +1805,7 @@ function entra(user){
   const primaVolta = !S.user;
   S.user = user; MOTORE.collega(sb, user.id);
   $('login').hidden = true; $('accInfo').textContent = 'Collegato come ' + (user.email || '');
-  if (primaVolta) load();
+  if (primaVolta) { load(); renderCollegamenti(); }
 }
 function mostraLogin(){ S.user = null; $('login').hidden = false; }
 $('loginForm').onsubmit = async e => {
