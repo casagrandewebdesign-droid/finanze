@@ -1,0 +1,27 @@
+# Diagnosi del motore in sola lettura: deployment, versioni, ultime esecuzioni → diagnosi/motore.md
+name: Diagnosi motore
+on:
+  push:
+    branches: [main]
+    paths: ['tools/diagnosi-motore.mjs', '.github/workflows/diagnosi.yml']
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: motore, cancel-in-progress: false }
+jobs:
+  diagnosi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Leggi deployment ed esecuzioni
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: node tools/diagnosi-motore.mjs
+      - name: Salva il risultato nel repo
+        run: |
+          git add diagnosi/
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -m "Diagnosi motore" || true
+          git push
