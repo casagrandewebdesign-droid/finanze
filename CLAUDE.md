@@ -43,3 +43,9 @@ Nota: `Ordini.gs` ridefinisce `acquisti_`, `riepilogoAcquisti_`, `ricalcola_` di
 - Verifica sintassi: `for f in motore/*.gs; do cp $f /tmp/x.js; node --check /tmp/x.js; done`
 - Test dell'app: apri il sito nel browser e usa `api(...)` dalla console (le funzioni sono globali); senza URL/token l'app va in modalità demo.
 - Non serve aprire l'editor di Apps Script: tutto il codice è nel repo.
+
+## Nuova app su Supabase (ramo `nuova-app`, in costruzione)
+- Codice: `nuova/index.html` (tutto in un file, modulo ES con supabase-js da esm.sh), `nuova/config.js` (URL + chiave anon; se vuoti li chiede al primo avvio).
+- Database: `supabase/migrations/*.sql` in ordine (0001 schema + RLS, 0002 budget e regole applicate da trigger a ogni nuovo movimento).
+- Sarà pubblicata in `/finanze/nuova/` quando il ramo va su `main`; la vecchia app resta dov'è.
+- Viste: Home (saldo e spese per categoria con budget), Movimenti (+ filtro "da verificare"), Categorie e regole, Impostazioni (conti, Face ID, esci).
