@@ -224,15 +224,17 @@
       const prev = ym(new Date(y, mm - 2, 15));
       const [b, movs, invs, mieiMovs] = await Promise.all([base(), movsAll(), investimenti(), movsAmbito()]);
       // saldo dei conti: saldo iniziale + movimenti dalla data del saldo iniziale in poi
-      const conti = b.conti.filter(c => c.attivo && c.nel_patrimonio).map(c => {
+      // conti dell'ambito: personali (nel patrimonio) oppure il cointestato; il cointestato non ha investimenti
+      const coint = ambito === 'cointestato';
+      const conti = b.conti.filter(c => c.attivo && (coint ? !c.nel_patrimonio : c.nel_patrimonio)).map(c => {
         const da = c.data_saldo_iniziale || '0000-00-00';
         const delta = movs.filter(mv => mv.conto === c.nome && !mv.senzaData && mv.data >= da).reduce((s, mv) => s + mv.importo, 0);
-        return { nome: c.nome, tipo: 'liquidità', saldo: round2(num(c.saldo_iniziale) + delta) };
+        return { nome: c.nome, tipo: 'liquidità', saldo: round2(num(c.saldo_iniziale) + delta), saldoImpostato: !!c.data_saldo_iniziale };
       });
       const liquidita = round2(conti.reduce((s, c) => s + c.saldo, 0));
-      const totInv = round2(invs.reduce((s, i) => s + i.valore, 0));
+      const invAmbito = coint ? [] : invs;
+      const totInv = round2(invAmbito.reduce((s, i) => s + i.valore, 0));
       // entrate, uscite e categorie del mese: solo l'ambito scelto (personale o cointestato)
-      const coint = ambito === 'cointestato';
       const delMese = mieiMovs.filter(mv => mv.data.slice(0, 7) === m);
       const somma = (l, t) => l.filter(mv => tipoOf(mv) === t).reduce((s, mv) => s + mv.importo, 0);
       const entrate = somma(delMese, 'entrate'), uscite = -somma(delMese, 'uscite'), investito = -somma(delMese, 'mov');
@@ -248,7 +250,7 @@
       const oggi = new Date(), fine = new Date(y, mm, 0).getDate();
       const giorniRimasti = m === ym(oggi) ? fine - oggi.getDate() + 1 : 0;
       return {
-        mese: m, patrimonio: round2(liquidita + totInv), liquidita, investimentiTotale: totInv, conti, investimenti: invs,
+        mese: m, patrimonio: round2(liquidita + totInv), liquidita, investimentiTotale: totInv, conti, investimenti: invAmbito,
         entrate: round2(entrate), uscite: round2(uscite), investito: round2(investito), saldo: round2(entrate - uscite),
         uscitePrec: round2(uscitePrec), tassoRisparmio: entrate ? round2((entrate - uscite) / entrate * 100) : null,
         budget, budgetTotale: round2(budgetTot), budgetResiduo: round2(budgetTot - spesoInBudget),
@@ -260,7 +262,36 @@
   }
 
   /** Crescita del patrimonio: Storico NW + flussi mensili dai movimenti. Salva anche la foto del mese. */
+  /** Saldo del cointestato a fine mese, ricostruito dai movimenti partendo dal saldo noto (saldo_iniziale alla sua data) */
+  async function storicoCointestato() {
+    const [live, b, movs] = await Promise.all([dashboard(), base(), movsAmbito()]);
+    const conti = b.conti.filter(c => c.attivo && !c.nel_patrimonio);
+    const mesi = [];
+    const primo = movs.reduce((m, mv) => (mv.data < m ? mv.data : m), live.mese + '-01').slice(0, 7);
+    for (let [y, mm] = primo.split('-').map(Number); ; mm++) {
+      if (mm > 12) { y++; mm = 1; }
+      const k = y + '-' + pad(mm); mesi.push(k); if (k >= live.mese) break;
+    }
+    const saldoA = (fine) => conti.reduce((tot, c) => {
+      const D = c.data_saldo_iniziale || '0000-00-00';
+      let v = num(c.saldo_iniziale);
+      movs.forEach(mv => { if (mv.conto !== c.nome) return;
+        if (mv.data > D && mv.data <= fine) v += mv.importo; else if (mv.data > fine && mv.data <= D) v -= mv.importo; });
+      return tot + v;
+    }, 0);
+    const flussi = {};
+    movs.forEach(mv => { const k = mv.data.slice(0, 7), t = tipoOf(mv), f = flussi[k] || (flussi[k] = { entrate: 0, uscite: 0, investito: 0 });
+      if (t === 'entrate') f.entrate += mv.importo; else if (t === 'uscite') f.uscite -= mv.importo; else if (t === 'mov') f.investito -= mv.importo; });
+    const punti = mesi.map(k => {
+      const [y, mm] = k.split('-').map(Number), fine = ymd(new Date(y, mm, 0));
+      const f = flussi[k] || { entrate: 0, uscite: 0, investito: 0 };
+      return { mese: k, valore: k === live.mese ? live.patrimonio : round2(saldoA(fine)), nota: '',
+        entrate: round2(f.entrate), uscite: round2(f.uscite), investito: round2(f.investito) };
+    });
+    return { punti, attuale: live.patrimonio, liquidita: live.liquidita, investimenti: 0 };
+  }
   async function storico() {
+    if (ambito === 'cointestato') return storicoCointestato();
     const [righe, live, movs, b] = await Promise.all([
       q(db.from('storico_nw').select('data,totale,note').order('data')), dashboard(), movsAll(), base()]);
     const punti = righe.map(r => ({ mese: r.data.slice(0, 7), valore: round2(num(r.totale)), nota: r.note || '' }));
@@ -563,6 +594,7 @@
   }
   const giornoDa = s => { if (!s) return null; const [y, m, g] = s.split('-').map(Number); return new Date(y, m - 1, g); };
   async function finanziamenti() {
+    if (ambito === 'cointestato') return { lista: [], residuoTotale: 0, rataMensileTotale: 0 };   // i finanziamenti sono personali
     const righe = await q(db.from('finanziamenti').select('*').order('nome'));
     const oggi = new Date(); oggi.setHours(23, 59, 59, 0);
     const lista = righe.map(f => {
@@ -594,15 +626,22 @@
   }
 
   /* ============ impostazioni condivise ============ */
-  async function impostazioni() {
+  // impostazioni del cointestato (es. il suo obiettivo) separate da quelle personali: stanno in dati.cointestato
+  async function tutteImpostazioni() {
     const r = (await q(db.from('impostazioni').select('dati')))[0];
     return (r && r.dati) || {};
   }
+  async function impostazioni() {
+    const t = await tutteImpostazioni();
+    if (ambito === 'cointestato') return t.cointestato || {};
+    const s = Object.assign({}, t); delete s.cointestato; return s;
+  }
   async function salvaImpostazioni(d) {
-    const s = await impostazioni();
-    Object.keys(d || {}).forEach(k => { if (d[k] === null) delete s[k]; else s[k] = d[k]; });
-    await q(db.from('impostazioni').upsert({ user_id: uid, dati: s }, { onConflict: 'user_id' }));
-    return s;
+    const t = await tutteImpostazioni();
+    const s = ambito === 'cointestato' ? (t.cointestato = t.cointestato || {}) : t;
+    Object.keys(d || {}).forEach(k => { if (k === 'cointestato') return; if (d[k] === null) delete s[k]; else s[k] = d[k]; });
+    await q(db.from('impostazioni').upsert({ user_id: uid, dati: t }, { onConflict: 'user_id' }));
+    return impostazioni();
   }
 
   /* ============ collegamenti automatici (Comandi di iPhone, Gmail) ============ */

@@ -251,7 +251,7 @@ h1{padding-right:52px}
   </div>
 </div>
 
-<div id="ambBanner" hidden>👥 Conto cointestato · tocca 👥 in alto per tornare ai tuoi conti</div>
+<div id="ambBanner" hidden>👥 Conto cointestato · tocca 👥 per tornare ai tuoi conti</div>
 <div id="demoBanner" class="demo" hidden>Modalità demo: dati di esempio. Collega il tuo motore da <b>Impostazioni</b>.</div>
 
 <!-- HOME -->
@@ -564,7 +564,8 @@ const LS = {
   set:(k,v)=>{try{localStorage.setItem('fin2_'+k,JSON.stringify(v))}catch(e){}}
 };
 const S = { user: null, amb: LS.get('amb','personale'), config:null, dash:null, mese: ym(new Date()), segno:'uscita', cat:'', queue: LS.get('queue',[]), priv: LS.get('priv',false) };
-const DEMO = () => false;   // la modalità demo non serve più: senza accesso c'è la schermata di login
+const DEMO = () => false;
+const KA = k => S.amb==='cointestato' ? k+'_c' : k;   // memoria locale separata per il cointestato   // la modalità demo non serve più: senza accesso c'è la schermata di login
 
 function ym(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -665,7 +666,7 @@ function applyInit(r, mese){
   if($('v-mov').classList.contains('on')) renderMov();
   if($('v-cfr').classList.contains('on')) drawCfr();
   // in background: prepara lo storico così la scheda Patrimonio si apre subito
-  api('storico').then(st=>{ P.dati=st; LS.set('storico_'+(DEMO()?'demo':'live'),st); if($('v-pat').classList.contains('on')) drawPat(); }).catch(()=>{});
+  api('storico').then(st=>{ P.dati=st; LS.set(KA('storico_live'),st); if($('v-pat').classList.contains('on')) drawPat(); }).catch(()=>{});
   infoSync('Aggiornato alle '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}));
 }
 
@@ -863,7 +864,7 @@ function renderInv(){
   $('iTot').textContent=cap(d.investimentiTotale-pv);
   $('iTotLbl').textContent = pv ? 'Valore totale (escluso fondo pensione)' : 'Valore totale';
   const v2=!!d._v2;
-  if($('v-inv').classList.contains('on')){ $('btnPrezzi').style.display=v2?'':'none'; $('fab').style.display=v2?'':'none'; }
+  if($('v-inv').classList.contains('on')){ const ok=v2 && S.amb!=='cointestato'; $('btnPrezzi').style.display=ok?'':'none'; $('fab').style.display=ok?'':'none'; mostraAmbBtn('inv'); }
   $('prezziInfo').textContent = v2 ? '' : (DEMO()?'':'Prezzi automatici e PAC: aggiorna il motore con il file Prezzi.gs');
   migraClassi();
   const riga=i=>`<div class="it" data-inv="${esc(i.nome)}">
@@ -1278,7 +1279,7 @@ $('pPaesi').addEventListener('click',e=>{ const r=e.target.closest('.pr[data-k]'
 $('pEspTab').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; ESP=b.dataset.k; [...$('pEspTab').children].forEach(x=>x.classList.toggle('on',x===b)); renderPaesi(); };
 
 /* ================== Obiettivo ================== */
-let OBJ=LS.get('obiettivo');
+let OBJ=LS.get(KA('obiettivo'));
 const meseNome=d=>d.toLocaleDateString('it-IT',{month:'long',year:'numeric'});
 function renderObj(){
   const box=$('pObj'); if(!box) return;
@@ -1304,13 +1305,13 @@ function renderObj(){
 function openObj(){ $('oNome').value=OBJ&&OBJ.nome||''; $('oImp').value=OBJ&&OBJ.importo?String(OBJ.importo).replace('.',','):''; $('oData').value=OBJ&&OBJ.entro||''; $('oDel').hidden=!OBJ; openSheet('sheetObj'); setTimeout(()=>$('oImp').focus(),250); }
 $('pObj').onclick=e=>{ if(e.target.closest('#oNew,#oEdit')) openObj(); };
 // l'obiettivo vive nel motore (uguale su tutti i dispositivi); sul telefono ne resta una copia per aprire subito
-async function salvaObj(){ LS.set('obiettivo',OBJ); renderObj();
-  try{ await api('salvaImpostazioni',{},{obiettivo:OBJ||false}); LS.set('objSync',true); return true; }
-  catch(e){ LS.set('objSync',false); return false; } }
+async function salvaObj(){ LS.set(KA('obiettivo'),OBJ); renderObj();
+  try{ await api('salvaImpostazioni',{},{obiettivo:OBJ||false}); LS.set(KA('objSync'),true); return true; }
+  catch(e){ LS.set(KA('objSync'),false); return false; } }
 async function syncImpostazioni(){
   try{ const r=await api('impostazioni',{},{});
-    if(r && 'obiettivo' in r){ OBJ=r.obiettivo||null; LS.set('obiettivo',OBJ); LS.set('objSync',true); }
-    else if(OBJ && !LS.get('objSync',false)) await salvaObj(); // primo avvio: porta nel motore quello salvato su questo dispositivo
+    if(r && 'obiettivo' in r){ OBJ=r.obiettivo||null; LS.set(KA('obiettivo'),OBJ); LS.set(KA('objSync'),true); }
+    else if(OBJ && !LS.get(KA('objSync'),false)) await salvaObj(); // primo avvio: porta nel motore quello salvato su questo dispositivo
     if($('v-pat').classList.contains('on')) renderObj();
   }catch(e){}
 }
@@ -1501,14 +1502,14 @@ $('invSave').onclick=async()=>{
 };
 
 /* ================== Patrimonio ================== */
-let P={dati:LS.get('storico_'+(DEMO()?'demo':'live')),per:36};
+let P={dati:LS.get(KA('storico_live')),per:36};
 const meseLbl=(m,lungo)=>{const [y,mm]=m.split('-').map(Number);return new Date(y,mm-1,1).toLocaleDateString('it-IT',lungo?{month:'long',year:'numeric'}:{month:'short',year:'2-digit'});};
 const pct=(a,b)=>b?((a-b)/Math.abs(b)*100):0;
 const segno=n=>S.priv?MASK:(n>0?'+':'')+eur0(n);
 async function renderPat(){
   if(P.dati) drawPat();
   renderFin();
-  try{ P.dati=await api('storico'); LS.set('storico_'+(DEMO()?'demo':'live'),P.dati); drawPat(); }
+  try{ P.dati=await api('storico'); LS.set(KA('storico_live'),P.dati); drawPat(); }
   catch(e){ if(!P.dati) $('pChart').innerHTML='<div class="empty">Non riesco a caricare: '+esc(e.message)+'</div>'; }
 }
 function drawPat(){
@@ -1564,11 +1565,11 @@ function drawPat(){
 $('pPer').onclick=e=>{const b=e.target.closest('button'); if(!b) return; P.per=+b.dataset.p; [...$('pPer').children].forEach(x=>x.classList.toggle('on',x===b)); drawPat();};
 
 /* ================== Finanziamenti ================== */
-let FIN=LS.get('fin_'+(DEMO()?'demo':'live'));
+let FIN=LS.get(KA('fin_live'));
 const dataLbl=s=>{ if(!s) return '—'; const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'}); };
 async function renderFin(){
   if(FIN) drawFin();
-  try{ FIN=await api('finanziamenti'); LS.set('fin_'+(DEMO()?'demo':'live'),FIN); drawFin(); }
+  try{ FIN=await api('finanziamenti'); LS.set(KA('fin_live'),FIN); drawFin(); }
   catch(e){ if(FIN) return; $('pFinBox').hidden=false; $('pFin').innerHTML='<div class="s">'+(/azione|action|sconosc|unknown/i.test(e.message)?'Il motore non conosce ancora i finanziamenti: controlla che il file Finanziamenti sia in fondo all\'elenco e fai "Nuova versione" del deployment.':'Non riesco a caricare i finanziamenti: '+esc(e.message))+'</div>'; }
 }
 function drawFin(){
@@ -1587,11 +1588,11 @@ function drawFin(){
 function go(v){
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
-  $('fab').style.display = (v==='mov' || (v==='inv' && S.dash && S.dash._v2)) ? '' : 'none';
+  $('fab').style.display = (v==='mov' || (v==='inv' && S.dash && S.dash._v2 && S.amb!=='cointestato')) ? '' : 'none';   // nel cointestato niente titoli
   $('fab').setAttribute('aria-label', v==='inv'?'Nuovo titolo':'Nuovo movimento');
   $('btnPrezzi').style.display = v==='inv' && S.dash && S.dash._v2 ? '' : 'none';
   $('gearBtn').style.display = v==='set'?'none':'';
-  $('ambBtn').style.display = ['home','mov','cfr'].includes(v) && S.haCointestato ? '' : 'none';
+  mostraAmbBtn(v);
   if(v==='mov') renderMov();
   if(v==='pat') renderPat();
   if(v==='cfr') renderCfr();
@@ -1805,6 +1806,14 @@ $('keyCopia').onclick = async () => {
 };
 
 /* ================== Personale / Cointestato ================== */
+function mostraAmbBtn(v){
+  const vis = S.haCointestato && v && v!=='set';
+  $('ambBtn').style.display = vis ? '' : 'none';
+  // su Investimenti c'è anche il pulsante dei prezzi (solo per i conti personali)
+  const prezzi = v==='inv' && S.amb!=='cointestato' && S.dash && S.dash._v2;
+  $('btnPrezzi').style.display = prezzi ? '' : 'none';
+  $('ambBtn').style.right = prezzi ? '112px' : '';
+}
 function applicaAmbito(){
   MOTORE.ambito(S.amb);
   const c = S.amb==='cointestato';
@@ -1817,7 +1826,11 @@ $('ambBtn').onclick = () => {
   toast(S.amb==='cointestato' ? 'Conto cointestato' : 'I tuoi conti');
   const cached = LS.get('dash_'+(S.amb==='cointestato'?'c':'live')); if (cached) { S.dash = cached; try{ renderHome(); }catch(e){} }
   C.done.clear(); C.loading.clear();   // Confronti: riscarica i mesi dell'altro ambito
+  P.dati = LS.get(KA('storico_live')); FIN = LS.get(KA('fin_live')); OBJ = LS.get(KA('obiettivo'));
   fillForm(); load();
+  const v = (document.querySelector('nav .on')||{}).dataset; if (v && v.v) go(v.v);   // ridisegna la scheda aperta con i dati dell'altro ambito
+  if ($('v-pat').classList.contains('on')) { try{ drawPat(); renderObj(); }catch(e){} }
+  if ($('v-inv').classList.contains('on')) { try{ renderInv(); }catch(e){} }
 };
 
 /* ================== Accesso (Supabase) ================== */
@@ -1834,7 +1847,7 @@ function entra(user){
     // il pulsante compare solo se esiste un conto cointestato
     api('config').then(c => { S.haCointestato = c.conti.some(x => x.tipo==='cointestato');
       if (!S.haCointestato && S.amb==='cointestato') { S.amb='personale'; LS.set('amb',S.amb); applicaAmbito(); load(); }
-      const v = document.querySelector('nav .on'); $('ambBtn').style.display = S.haCointestato && v && ['home','mov','cfr'].includes(v.dataset.v) ? '' : 'none';
+      const v = document.querySelector('nav .on'); mostraAmbBtn(v && v.dataset.v);
     }).catch(()=>{});
   }
 }

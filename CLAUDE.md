@@ -19,7 +19,7 @@ Rispondi in italiano. Le istruzioni manuali vanno date in chat, pronte da copiar
 
 Sezioni di `nuova/index.html` (cerca il titolo): Stato & config · API · Caricamento · Render · Spese per categoria · Confronti spese · Ripartizione · Paesi · Obiettivo · Da dove viene la crescita · Form nuovo movimento · Patrimonio · Finanziamenti · Navigazione · Modalità demo · Avvio · Blocco Face ID · Movimenti automatici · Accesso (Supabase).
 Viste: `v-home`, `v-mov`, `v-pat`, `v-inv`, `v-cfr`, `v-set`. Memoria locale con prefisso `fin2_`.
-Ambito 👤/👥 (pulsante `ambBtn`, `S.amb`, `MOTORE.ambito()`): Home, Movimenti e Confronti mostrano i conti personali o il cointestato (conti con `nel_patrimonio=false`); Patrimonio e Investimenti restano personali; il budget vale solo per i personali. Cache locali separate (`mov_c_…`, `dash_c`).
+Ambito 👤/👥 (pulsante `ambBtn`, `S.amb`, `MOTORE.ambito()`): tutte le schede mostrano i conti personali o il cointestato (conti con `nel_patrimonio=false`): saldo, storico mese per mese (ricostruito dal saldo noto `saldo_iniziale` alla `data_saldo_iniziale`), Confronti, obiettivo (in `impostazioni.dati.cointestato`). Il cointestato non ha investimenti né finanziamenti; il budget vale solo per i personali; lo Storico NW si salva solo per i personali. Memoria locale separata (`KA(chiave)`, `mov_c_…`, `dash_c`).
 
 ## Deploy
 - App: push su `main` → GitHub Pages (https://casagrandewebdesign-droid.github.io/finanze/nuova/), versione scritta in automatico. Non toccare `VERSIONE` né il nome della cache.
