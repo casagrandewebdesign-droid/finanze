@@ -44,10 +44,11 @@ Nota: `Ordini.gs` ridefinisce `acquisti_`, `riepilogoAcquisti_`, `ricalcola_` di
 - Test dell'app: apri il sito nel browser e usa `api(...)` dalla console (le funzioni sono globali); senza URL/token l'app va in modalità demo.
 - Non serve aprire l'editor di Apps Script: tutto il codice è nel repo.
 
-## Nuova app su Supabase (ramo `nuova-app`, in costruzione)
-- Codice: `nuova/index.html` (tutto in un file, modulo ES con supabase-js da esm.sh), `nuova/config.js` (URL + chiave anon; se vuoti li chiede al primo avvio).
+## Nuova app su Supabase (pubblicata in /finanze/nuova/)
+- È la vecchia app (`index.html`) copiata in `nuova/index.html` con: login Supabase al posto di URL/token, memoria locale con prefisso `fin2_`, icone e `world.json` presi dalla cartella sopra. Stesse viste e sezioni della vecchia.
+- `nuova/motore.js`: il motore riscritto in JS sopra Supabase. `api(azione, params, body)` → `MOTORE.chiama(...)`: stesse azioni e stessi dati del motore Apps Script (config, dashboard, movimenti, storico, init, add/update/conferma/deleteMovimento, investimenti, ordini, finanziamenti, impostazioni). Nuova azione = funzione in motore.js + riga in `AZIONI`.
+- `supabase/functions/mercati`: funzione Supabase (Deno) per i siti esterni: prezzi (Yahoo/FT), infoTitolo (Yahoo/FT/OpenFIGI), esposizione (FT/justETF/finanzen.net), storicoPrezzi. Login dell'utente → RLS; con header `x-cron-segreto` = secret `CRON_SEGRETO` usa la service role (per il timer). Si pubblica col connettore Supabase (deploy_edge_function), verify_jwt=false perché controlla da sola l'accesso.
+- `nuova/config.js`: URL e chiave publishable. `nuova/sw.js`: cache `finanze2-*` (il deploy scrive `__BUILD__` anche qui).
 - Progetto Supabase "finanze": id `khijypdsglantnhgfrty` (Francoforte), https://khijypdsglantnhgfrty.supabase.co — si gestisce col connettore Supabase.
-- Database: `supabase/migrations/*.sql` in ordine, già applicate (0001 schema + RLS, 0002 budget e regole applicate da trigger a ogni nuovo movimento, 0003 note sullo Storico NW).
-- Sarà pubblicata in `/finanze/nuova/` quando il ramo va su `main`; la vecchia app resta dov'è.
-- Viste: Home (saldo e spese per categoria con budget), Movimenti (+ filtro "da verificare"), Categorie e regole, Impostazioni (conti, Face ID, esci).
-- Dati importati (1/12/2026): conti, categorie e regole da "Finanze App - Database"; 1.336 movimenti da Asset → Movimenti (fonte `asset`, `fonte_id` = `asset-<riga del foglio>`; Asset ha il giorno esatto solo dal 12/11/2026, per i movimenti precedenti la data è il 1° del mese); 85 mesi di Storico NW (12/2019 → 12/2026).
+- Database: `supabase/migrations/*.sql` in ordine, già applicate (0001 schema + RLS, 0002 budget e regole via trigger, 0003 note Storico NW, 0004 colonne per la vecchia interfaccia: senza_data, campi degli investimenti, tipo degli ordini, finanziamenti, impostazioni).
+- Dati importati (1/12/2026): conti, categorie, regole, investimenti, ordini, storico investimenti, finanziamenti da "Finanze App - Database"; 1.336 movimenti da Asset → Movimenti (fonte `asset`, `fonte_id` = `asset-<riga>`, nota = vecchia colonna Fonte; `senza_data` per quelli senza giorno, data = 1° del mese); 85 mesi di Storico NW. Il mese corrente dello Storico NW si salva da solo quando l'app lo legge.
