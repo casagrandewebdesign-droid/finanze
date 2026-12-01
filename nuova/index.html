@@ -1227,8 +1227,8 @@ async function disegnaMappa(pesi,info){
     <svg class="mappa" viewBox="${VB[MAPZ]}">${w.c.map(c=>{ const x=perIso[c.i]; return `<path d="${c.d}" data-i="${c.i}" fill="${x?fill(x.p):'var(--map0)'}"><title>${esc(x?x.k:c.n)}</title></path>`; }).join('')}</svg>
     <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);justify-content:center;margin-top:4px">0%<span style="width:90px;height:7px;border-radius:4px;background:linear-gradient(90deg,var(--map0),var(--brand))"></span>${nf(max,0)}%</div>
     ${fuori.length?`<div style="font-size:12px;color:var(--muted);text-align:center;margin-top:4px">Non sulla cartina: ${fuori.map(esc).join(', ')}</div>`:''}`;
-  $('mapZoom').onclick=e=>{ const b=e.target.closest('[data-z]'); if(!b) return; MAPZ=b.dataset.z; box.querySelector('svg').setAttribute('viewBox',VB[MAPZ]);
-    [...$('mapZoom').children].forEach(x=>x.classList.toggle('on',x===b)); };
+  box.querySelector('#mapZoom').onclick=e=>{ const b=e.target.closest('[data-z]'); if(!b) return; MAPZ=b.dataset.z; box.querySelector('svg').setAttribute('viewBox',VB[MAPZ]);
+    [...box.querySelector('#mapZoom').children].forEach(x=>x.classList.toggle('on',x===b)); };
   box.querySelector('svg').onclick=e=>{ const p=e.target.closest('path'); if(!p) return; box.querySelectorAll('path.sel').forEach(x=>x.classList.remove('sel')); p.classList.add('sel'); p.parentNode.appendChild(p);
     const x=perIso[p.dataset.i]; if(x) info(x.k); else $('espTip').innerHTML='<b>'+esc(p.querySelector('title').textContent)+'</b> · 0%'; };
 }

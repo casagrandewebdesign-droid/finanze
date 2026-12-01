@@ -9,7 +9,7 @@
  *   storicoPrezzi { codice, fontePrezzo?, periodo }   prezzi storici da Yahoo
  *
  * Sicurezza: dall'app arriva il login dell'utente e si legge/scrive solo con i suoi permessi (RLS).
- * Dal timer (cron) arriva l'header x-cron-segreto: allora usa la service role e aggiorna tutti i titoli.
+ * Dal timer (pg_cron) arriva l'header x-cron-segreto uguale alla tabella cron_segreto: allora usa la service role e aggiorna tutti i titoli.
  */
 import { createClient, SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -358,11 +358,14 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     const url = Deno.env.get('SUPABASE_URL')!;
-    const segreto = Deno.env.get('CRON_SEGRETO');
-    const daTimer = !!segreto && req.headers.get('x-cron-segreto') === segreto;
+    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    // il timer (pg_cron) manda il codice salvato nella tabella cron_segreto, leggibile solo con la service role
+    const h = req.headers.get('x-cron-segreto');
+    let daTimer = false;
+    if (h) { const { data } = await admin.from('cron_segreto').select('valore').limit(1); daTimer = !!data?.[0] && data[0].valore === h; }
     // dall'app: client con il login dell'utente (vale la RLS); dal timer: service role
     const db = daTimer
-      ? createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+      ? admin
       : createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } });
     if (!daTimer) {
       const { data: { user } } = await db.auth.getUser();
