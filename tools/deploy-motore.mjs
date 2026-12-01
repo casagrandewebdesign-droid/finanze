@@ -94,14 +94,37 @@ console.log('Ordine dei file nel progetto:');
 files.forEach((f, i) => console.log(String(i + 1).padStart(3), f.name + (f.type === 'SERVER_JS' ? '.gs' : f.type === 'HTML' ? '.html' : '.json'),
   f._nuovo ? '(nuovo)' : cambiati.includes(f) ? '(aggiornato)' : f._agg ? '(uguale)' : '(solo nel progetto, lasciato com\'è)'));
 
-if (!cambiati.length) { console.log('\nNessuna modifica al motore: niente da pubblicare.'); process.exit(0); }
-if (DRY_RUN === '1' || DRY_RUN === 'true') { console.log('\nProva (DRY_RUN): non ho scritto nulla.'); process.exit(0); }
+const prova = DRY_RUN === '1' || DRY_RUN === 'true';
+let versione;
+if (!cambiati.length) {
+  console.log('\nNessuna modifica al motore: niente da pubblicare.');
+  const vs = (await call(token, 'GET', API + '/versions?pageSize=50')).versions || [];
+  versione = Math.max(0, ...vs.map(v => v.versionNumber));
+} else if (prova) {
+  console.log('\nProva (DRY_RUN): non ho scritto nulla.');
+} else {
+  const pulito = files.map(({ name, type, source }) => ({ name, type, source }));
+  await call(token, 'PUT', API + '/content', { files: pulito });
+  const descr = (DESCRIZIONE || 'Deploy automatico').slice(0, 300);
+  const ver = await call(token, 'POST', API + '/versions', { description: descr });
+  versione = ver.versionNumber;
+  await call(token, 'PUT', API + '/deployments/' + DEPLOYMENT_ID, {
+    deploymentConfig: { scriptId: SCRIPT_ID, versionNumber: versione, manifestFileName: 'appsscript', description: descr },
+  });
+  console.log('\nPubblicata la versione ' + versione + ' sul deployment esistente (stesso URL).');
+}
 
-const pulito = files.map(({ name, type, source }) => ({ name, type, source }));
-await call(token, 'PUT', API + '/content', { files: pulito });
-const descr = (DESCRIZIONE || 'Deploy automatico').slice(0, 300);
-const ver = await call(token, 'POST', API + '/versions', { description: descr });
-await call(token, 'PUT', API + '/deployments/' + DEPLOYMENT_ID, {
-  deploymentConfig: { scriptId: SCRIPT_ID, versionNumber: ver.versionNumber, manifestFileName: 'appsscript', description: descr },
-});
-console.log('\nPubblicata la versione ' + ver.versionNumber + ' sul deployment esistente (stesso URL).');
+// Tutti gli altri deployment (indirizzi /exec vecchi, es. quello usato dal Lettore banca) vanno sulla stessa versione,
+// così qualunque URL venga chiamato risponde con il motore aggiornato. Il deployment HEAD (/dev) non si tocca.
+const deps = (await call(token, 'GET', API + '/deployments')).deployments || [];
+for (const d of deps) {
+  const c = d.deploymentConfig || {};
+  if (!c.versionNumber) continue;
+  const stato = d.deploymentId === DEPLOYMENT_ID ? 'principale' : 'secondario';
+  if (!versione || c.versionNumber === versione) { console.log(`Deployment ${stato} ${d.deploymentId.slice(0, 14)}… → versione ${c.versionNumber}`); continue; }
+  if (prova) { console.log(`Prova: porterei ${d.deploymentId.slice(0, 14)}… da v${c.versionNumber} a v${versione}`); continue; }
+  await call(token, 'PUT', API + '/deployments/' + d.deploymentId, {
+    deploymentConfig: { scriptId: SCRIPT_ID, versionNumber: versione, manifestFileName: 'appsscript', description: c.description || 'Allineato al principale' },
+  });
+  console.log(`Deployment ${stato} ${d.deploymentId.slice(0, 14)}… aggiornato da v${c.versionNumber} a v${versione}`);
+}
