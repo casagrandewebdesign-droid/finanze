@@ -1,4 +1,4 @@
-// Diagnosi del motore (sola lettura): elenca i deployment e le ultime esecuzioni,
+// Diagnosi del motore (sola lettura): elenca deployment, versioni ed esecuzioni.
 // e scrive il risultato in diagnosi/motore.md. Non modifica nulla in Apps Script.
 // Variabili: CLASPRC_JSON, SCRIPT_ID, DEPLOYMENT_ID
 import { writeFileSync, mkdirSync } from 'node:fs';
