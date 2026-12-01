@@ -276,7 +276,8 @@
       const D = c.data_saldo_iniziale || '0000-00-00';
       let v = num(c.saldo_iniziale);
       movs.forEach(mv => { if (mv.conto !== c.nome) return;
-        if (mv.data > D && mv.data <= fine) v += mv.importo; else if (mv.data > fine && mv.data <= D) v -= mv.importo; });
+        // saldo_iniziale = saldo all'inizio del giorno D (come nella Home): i movimenti da D in poi si sommano, quelli prima si tolgono
+        if (mv.data >= D && mv.data <= fine) v += mv.importo; else if (mv.data > fine && mv.data < D) v -= mv.importo; });
       return tot + v;
     }, 0);
     const flussi = {};
